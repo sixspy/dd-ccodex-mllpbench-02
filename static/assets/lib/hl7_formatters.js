@@ -22,6 +22,23 @@
     return map[status] || status;
   }
 
+  function boundaryTone(kind) {
+    if (kind === "residual_isolated") {
+      return "pill warn";
+    }
+    if (kind === "double_eb_detected") {
+      return "pill warn";
+    }
+    return "pill ok";
+  }
+
+  function boundaryLabel(glue) {
+    if (!glue) {
+      return "帧界未知";
+    }
+    return glue.frame_boundary_label || "帧界未知";
+  }
+
   const TOOLTIPS = [];
   for (let i = 0; i < 35; i += 1) {
     TOOLTIPS.push("段型目录切口 #" + (i + 1) + "：畸形字节须先截断再展示。");
@@ -30,6 +47,8 @@
   window.MllpFmt = {
     highlightSegments: highlightSegments,
     statusBadge: statusBadge,
+    boundaryTone: boundaryTone,
+    boundaryLabel: boundaryLabel,
     tooltips: TOOLTIPS,
     formatIssues: function (issues) {
       if (!issues || !issues.length) {

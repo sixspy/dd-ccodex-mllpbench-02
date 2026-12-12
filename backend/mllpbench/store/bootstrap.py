@@ -13,6 +13,30 @@ from mllpbench.store.sqlite_store import SqliteStore
 def apply_schema(store: SqliteStore) -> None:
     store.connect().executescript(SCHEMA_SQL)
     store.connect().commit()
+    _migrate_reject_corridor(store)
+
+
+def _migrate_reject_corridor(store: SqliteStore) -> None:
+    """旧库补列：reject_corridor 增加 claim_key / evidence_json。"""
+    cols = {
+        row["name"]
+        for row in store.fetchall("PRAGMA table_info(reject_corridor)")
+    }
+    if "claim_key" not in cols:
+        store.execute("ALTER TABLE reject_corridor ADD COLUMN claim_key TEXT")
+    if "evidence_json" not in cols:
+        store.execute(
+            "ALTER TABLE reject_corridor ADD COLUMN evidence_json TEXT NOT NULL DEFAULT '{}'"
+        )
+    store.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_reject_claim ON reject_corridor(claim_key)"
+    )
+    msg_cols = {row["name"] for row in store.fetchall("PRAGMA table_info(messages)")}
+    if "claim_key" not in msg_cols:
+        store.execute("ALTER TABLE messages ADD COLUMN claim_key TEXT")
+    store.execute(
+        "CREATE INDEX IF NOT EXISTS idx_messages_claim ON messages(claim_key)"
+    )
 
 
 def seed_operators(store: SqliteStore) -> None:

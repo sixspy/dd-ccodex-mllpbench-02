@@ -1,6 +1,4 @@
 (function () {
-  const state = { token: localStorage.getItem("mllpbench_token") || "" };
-
   async function request(path, options) {
     const opts = options || {};
     const headers = Object.assign({ "Content-Type": "application/json" }, opts.headers || {});
@@ -18,6 +16,8 @@
     return { status: res.status, data: data };
   }
 
+  const state = { token: localStorage.getItem("mllpbench_token") || "" };
+
   window.MllpApi = {
     getToken: function () {
       return state.token;
@@ -28,7 +28,7 @@
         localStorage.setItem("mllpbench_token", state.token);
       }
     },
-  login: function (login, password) {
+    login: function (login, password) {
       return request("/api/auth/login", {
         method: "POST",
         body: JSON.stringify({ login: login, password: password }),
@@ -50,13 +50,28 @@
     queueStats: function () {
       return request("/api/queue/stats");
     },
+    samples: function () {
+      return request("/api/ingest/samples");
+    },
     ingestText: function (text, facility) {
       return request("/api/ingest/text", {
         method: "POST",
         body: JSON.stringify({ text: text, source_facility: facility || "LAB" }),
       });
     },
-    ingestSample: function () {
+    ingestBytes: function (b64, facility) {
+      return request("/api/ingest/bytes", {
+        method: "POST",
+        body: JSON.stringify({ b64: b64, source_facility: facility || "LAB" }),
+      });
+    },
+    ingestSample: function (name, facility) {
+      return request("/api/ingest/sample_mllp", {
+        method: "POST",
+        body: JSON.stringify({ name: name || "ML-DEB-02", source_facility: facility || "LAB" }),
+      });
+    },
+    ingestSampleOru: function () {
       return request("/api/ingest/sample_oru", { method: "POST", body: "{}" });
     },
     archive: function () {

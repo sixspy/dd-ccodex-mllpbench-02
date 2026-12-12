@@ -23,11 +23,13 @@ class LandingBook:
         route_profile: str,
         status: str = IN_TRANSIT,
         issues_json: str = "[]",
+        claim_key: str | None = None,
     ) -> int:
         now = datetime.now(timezone.utc).isoformat()
         return self.messages.insert(
             {
                 "control_id": control_id,
+                "claim_key": claim_key,
                 "message_type": message_type,
                 "payload_text": payload_text,
                 "route_profile": route_profile,

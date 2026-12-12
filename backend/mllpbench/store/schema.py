@@ -35,7 +35,8 @@ CREATE TABLE IF NOT EXISTS messages (
     issues_json TEXT NOT NULL DEFAULT '[]',
     byte_size INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    claim_key TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_messages_control ON messages(control_id);
@@ -46,8 +47,25 @@ CREATE TABLE IF NOT EXISTS reject_corridor (
     control_id TEXT NOT NULL,
     reason TEXT NOT NULL,
     detail TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    claim_key TEXT,
+    evidence_json TEXT NOT NULL DEFAULT '{}'
+);
+
+CREATE TABLE IF NOT EXISTS glue_incidents (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    claim_key TEXT NOT NULL UNIQUE,
+    policy TEXT NOT NULL,
+    source_facility TEXT NOT NULL DEFAULT '',
+    double_eb_hits INTEGER NOT NULL DEFAULT 0,
+    frames_complete INTEGER NOT NULL DEFAULT 0,
+    residual_count INTEGER NOT NULL DEFAULT 0,
+    residual_bytes INTEGER NOT NULL DEFAULT 0,
+    frame_boundary TEXT NOT NULL DEFAULT 'clean',
     created_at TEXT NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_glue_boundary ON glue_incidents(frame_boundary);
 
 CREATE TABLE IF NOT EXISTS archive_ledger (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

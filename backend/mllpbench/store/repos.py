@@ -49,13 +49,19 @@ class MessageRepo:
     def __init__(self, store: SqliteStore) -> None:
         self.store = store
 
+    def exists_claim(self, claim_key: str) -> bool:
+        row = self.store.fetchone(
+            "SELECT id FROM messages WHERE claim_key = ? LIMIT 1", (claim_key,)
+        )
+        return row is not None
+
     def insert(self, row: dict) -> int:
         cur = self.store.execute(
             """
             INSERT INTO messages (
                 control_id, message_type, payload_text, route_profile,
-                status, issues_json, byte_size, created_at, updated_at
-            ) VALUES (?,?,?,?,?,?,?,?,?)
+                status, issues_json, byte_size, created_at, updated_at, claim_key
+            ) VALUES (?,?,?,?,?,?,?,?,?,?)
             """,
             (
                 row["control_id"],
@@ -67,6 +73,7 @@ class MessageRepo:
                 row.get("byte_size", 0),
                 row["created_at"],
                 row["updated_at"],
+                row.get("claim_key"),
             ),
         )
         return int(cur.lastrowid)
@@ -133,6 +140,108 @@ class RejectRepo:
             (limit,),
         )
 
+    def add_residual(
+        self,
+        *,
+        control_id: str,
+        reason: str,
+        detail: str,
+        claim_key: str,
+        evidence: dict,
+    ) -> int | None:
+        """残尾留证入廊；同一 claim_key 并发双投只落一份，返回 None 表示重复。"""
+        now = datetime.now(timezone.utc).isoformat()
+        cur = self.store.execute(
+            """
+            INSERT INTO reject_corridor(
+                control_id, reason, detail, created_at, claim_key, evidence_json
+            ) VALUES (?,?,?,?,?,?)
+            ON CONFLICT(claim_key) DO NOTHING
+            """,
+            (
+                control_id,
+                reason,
+                detail,
+                now,
+                claim_key,
+                json.dumps(evidence, ensure_ascii=False),
+            ),
+        )
+        return int(cur.lastrowid) if cur.rowcount else None
+
+    def count_by_reason(self, reason: str) -> int:
+        row = self.store.fetchone(
+            "SELECT COUNT(*) AS c FROM reject_corridor WHERE reason = ?", (reason,)
+        )
+        return int(row["c"]) if row else 0
+
 
 def dumps_issues(issues: list[str]) -> str:
     return json.dumps(issues, ensure_ascii=False)
+
+
+class GlueIncidentRepo:
+    """双结束块粘连批流事件（四个值班页共用的统计来源）。"""
+
+    def __init__(self, store: SqliteStore) -> None:
+        self.store = store
+
+    def record(
+        self,
+        *,
+        claim_key: str,
+        policy: str,
+        source_facility: str,
+        double_eb_hits: int,
+        frames_complete: int,
+        residual_count: int,
+        residual_bytes: int,
+        frame_boundary: str,
+    ) -> None:
+        now = datetime.now(timezone.utc).isoformat()
+        self.store.execute(
+            """
+            INSERT INTO glue_incidents(
+                claim_key, policy, source_facility, double_eb_hits,
+                frames_complete, residual_count, residual_bytes,
+                frame_boundary, created_at
+            ) VALUES (?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(claim_key) DO NOTHING
+            """,
+            (
+                claim_key,
+                policy,
+                source_facility,
+                double_eb_hits,
+                frames_complete,
+                residual_count,
+                residual_bytes,
+                frame_boundary,
+                now,
+            ),
+        )
+
+    def aggregate(self) -> dict:
+        row = self.store.fetchone(
+            """
+            SELECT
+                COUNT(*) AS incidents,
+                COALESCE(SUM(frames_complete), 0) AS frames_complete,
+                COALESCE(SUM(residual_count), 0) AS residual_count,
+                COALESCE(SUM(residual_bytes), 0) AS residual_bytes,
+                COALESCE(SUM(double_eb_hits), 0) AS double_eb_hits
+            FROM glue_incidents
+            """
+        ) or {}
+        return {
+            "incidents": int(row.get("incidents", 0)),
+            "frames_complete": int(row.get("frames_complete", 0)),
+            "residual_count": int(row.get("residual_count", 0)),
+            "residual_bytes": int(row.get("residual_bytes", 0)),
+            "double_eb_hits": int(row.get("double_eb_hits", 0)),
+        }
+
+    def recent(self, limit: int = 20) -> list[dict]:
+        return self.store.fetchall(
+            "SELECT * FROM glue_incidents ORDER BY id DESC LIMIT ?", (limit,)
+        )

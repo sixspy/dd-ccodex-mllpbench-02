@@ -342,3 +342,53 @@ th {
 .mt-2 { margin-top: 1rem; }
 .mb-1 { margin-bottom: 0.5rem; }
 .mb-2 { margin-bottom: 1rem; }
+/* 双结束块粘连残尾隔离（口径乙）：四页同源的切分提示 */
+.split-note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  padding: 0.5rem 0.75rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--line, #2a3444);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.policy-tag {
+  margin-left: 0.5rem;
+  font-weight: 600;
+}
+
+.framing-box {
+  border-left: 3px solid var(--pill-warn, #4d3a1f);
+}
+
+.report-box .hex-preview,
+.hex-preview {
+  white-space: pre-wrap;
+  word-break: break-all;
+  font-size: 0.75rem;
+  opacity: 0.8;
+}
+
+.residual-strip {
+  margin-top: 1rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed var(--line, #2a3444);
+}
+
+.residual-strip ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.timeline li.residual-row {
+  border-left: 3px solid var(--warn, #b8860b);
+  padding-left: 0.5rem;
+}
+
+.seg-card li.double-eb {
+  outline: 1px solid var(--pill-warn, #4d3a1f);
+  border-radius: 6px;
+}

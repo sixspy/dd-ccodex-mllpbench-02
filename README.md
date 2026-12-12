@@ -50,6 +50,23 @@ python scripts/count_loc.py
 - `MLLPBENCH_DB`：SQLite 路径（默认 `data/mllpbench.sqlite`）
 - `MLLPBENCH_FIXTURES`：种子目录（默认 `fixtures`）
 
+## 双结束块粘连残尾（口径乙 · 已接线）
+
+院内口径锁定为**乙 · 残尾隔离进拒收廊**，一经选定不得改口：
+
+- 同一粘连流中，帧界定完整且译码通过的合规帧照常进入**正式落地册**；
+- 被 `0x1C 0x0D` 双结束块撕出的半截残尾帧单独抽入**拒收廊**留证计数
+  （`reason=double_eb_residual`），永不写正式行；
+- 双册边界分明，正式落地册残尾行恒为 0。
+- 段型目录 `FRAME/mllp_double_eb` 的帧界结论与落地册、拒收廊同源，
+  检出异常显示“残尾已隔离 / 检出双结束块粘连”，不显示“帧界齐套完整”。
+
+复现样本：`fixtures/bytes/ML-DEB-02.b64`（单次缓冲内两枚结束块 + 半截残尾）。
+入站大厅“注入 MLLP 字节样本”或 `POST /api/ingest/sample_mllp` 可一键复现。
+
+帧尾切分器 `framing/glue.py` 为增量式、内存有界（与流长度无关），
+高频粘连残流风暴下峰值内存增量 < 64 MiB。
+
 ## 切口空桩（段型目录）
 
 共 15 个 slug，见 `ops/plans/50-52_系统存储_畸形字节流_三仓切口规划.md` 中 `51-mllpbench` 表；`wired()` 均为 `false`，供后续功能题埋雷。

@@ -15,6 +15,10 @@ class MllpFrameError(ValueError):
 class MllpFrame:
     payload: bytes
     raw: bytes
+    offset: int = 0
+    index: int = 0
+    glued: bool = False
+    double_eb_terminated: bool = False
 
     def text(self, encoding: str = "utf-8") -> str:
         return self.payload.decode(encoding, errors="replace")

@@ -20,8 +20,8 @@ from mllpbench.ledger.archive_reader import ArchiveReader
 from mllpbench.ledger.status_codes import STATUS_LABELS
 from mllpbench.router.narratives import ROUTE_NARRATIVES
 from mllpbench.router.profiles import PROFILES
-from mllpbench.seg_catalog.registry import catalog_summary, list_catalog
-from mllpbench.settings import HOST_PORT, STATIC_DIR
+from mllpbench.seg_catalog.registry import catalog_summary, double_eb_state, list_catalog
+from mllpbench.settings import HOST_PORT, MLLPBENCH_FIXTURES, STATIC_DIR
 from mllpbench.store.repos import MessageRepo, PatientRepo, QueueStatsRepo, RejectRepo
 
 
@@ -38,6 +38,42 @@ class IngestTextBody(BaseModel):
 class IngestBytesBody(BaseModel):
     b64: str
     source_facility: str = "LAB"
+
+
+class IngestSampleBody(BaseModel):
+    name: str = ""
+    source_facility: str = "LAB"
+
+
+DEFAULT_SAMPLE = "ML-DEB-02"
+SAMPLE_DIR_NAME = "bytes"
+
+
+def sample_dir() -> Path:
+    return Path(MLLPBENCH_FIXTURES) / SAMPLE_DIR_NAME
+
+
+def list_mllp_samples() -> list[dict]:
+    root = sample_dir()
+    if not root.is_dir():
+        return []
+    rows: list[dict] = []
+    for path in sorted(root.glob("*.b64")):
+        rows.append(
+            {
+                "name": path.stem,
+                "file": f"{SAMPLE_DIR_NAME}/{path.name}",
+                "bytes_b64": path.stat().st_size,
+                "default": path.stem == DEFAULT_SAMPLE,
+            }
+        )
+    return rows
+
+
+def sample_path(name: str) -> Path | None:
+    if not name or "/" in name or "\\" in name or name.startswith("."):
+        return None
+    return sample_dir() / f"{name}.b64"
 
 
 def create_app() -> FastAPI:
@@ -69,7 +105,12 @@ def create_app() -> FastAPI:
 
     @app.get("/api/seg_catalog")
     def seg_catalog(user: dict = Depends(require_user)):
-        return {"summary": catalog_summary(), "cuts": list_catalog()}
+        store = get_store()
+        return {
+            "summary": catalog_summary(store),
+            "cuts": list_catalog(),
+            "glue": double_eb_state(store),
+        }
 
     @app.get("/api/lexicon/segments")
     def lexicon_segments(user: dict = Depends(require_user)):
@@ -154,11 +195,43 @@ def create_app() -> FastAPI:
     @app.post("/api/ingest/bytes")
     def ingest_bytes(body: IngestBytesBody, user: dict = Depends(require_user)):
         raw = base64.b64decode(body.b64.encode("ascii"))
-        pipe = IngestPipeline(get_store())
-        reports = pipe.ingest_bytes(raw, source_facility=body.source_facility)
+        store = get_store()
+        pipe = IngestPipeline(store)
+        batch = pipe.ingest_batch(raw, source_facility=body.source_facility)
         return {
             "ok": True,
-            "reports": [item.__dict__ for item in reports],
+            "reports": [item.__dict__ for item in batch.reports],
+            "framing": batch.as_dict(),
+            "glue": double_eb_state(store),
+            "hex_preview": hex_dump(raw, max_bytes=256),
+        }
+
+    @app.get("/api/ingest/samples")
+    def ingest_samples(user: dict = Depends(require_user)):
+        """可用粘连样本清单（帧尾切分面与段型目录共用）。"""
+        return {"samples": list_mllp_samples()}
+
+    @app.post("/api/ingest/sample_mllp")
+    def ingest_sample_mllp(
+        body: IngestSampleBody = Body(default=IngestSampleBody()),
+        user: dict = Depends(require_user),
+    ):
+        """注入粘连字节样本（默认 ML-DEB-02），走与真实推送同一管线。"""
+        name = body.name or DEFAULT_SAMPLE
+        path = sample_path(name)
+        if path is None or not path.is_file():
+            return {"ok": False, "error": f"样本不存在：{name}"}
+        raw = base64.b64decode(path.read_text(encoding="ascii").strip())
+        store = get_store()
+        batch = IngestPipeline(store).ingest_batch(
+            raw, source_facility=body.source_facility
+        )
+        return {
+            "ok": True,
+            "sample": name,
+            "reports": [item.__dict__ for item in batch.reports],
+            "framing": batch.as_dict(),
+            "glue": double_eb_state(store),
             "hex_preview": hex_dump(raw, max_bytes=256),
         }
 

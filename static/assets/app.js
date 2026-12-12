@@ -27,6 +27,12 @@
       fmtIssues: function (issues) {
         return window.MllpFmt.formatIssues(issues);
       },
+      boundaryTone: function (kind) {
+        return window.MllpFmt.boundaryTone(kind);
+      },
+      boundaryLabel: function (glue) {
+        return window.MllpFmt.boundaryLabel(glue);
+      },
       bootstrap: async function () {
         const res = await window.MllpApi.me();
         if (res.status === 200 && res.data.profile) {
